@@ -2,8 +2,10 @@ name: swing-daily
 # PAPER ONLY. Runs after the US close on weekdays. Scheduled runs can be delayed by GitHub (no SLA); that is fine
 # for daily bars. Orders are day orders queued for the next open. A halt fails the run, which emails you.
 on:
-  schedule:
-    - cron: "43 22 * * 1-5"      # 22:43 UTC, a non-round minute to avoid the busiest scheduler slots
+  # DISABLED 2026-11-29: hypothesis H1 was dropped (docs/PREREGISTRATION.md v1.3). The schedule was firing nightly and
+  # would start H1 paper trading as soon as Alpaca keys exist. Do not re-enable for H1.
+  # schedule:
+  #   - cron: "43 22 * * 1-5"    # 22:43 UTC, a non-round minute to avoid the busiest scheduler slots
   workflow_dispatch:
 permissions:
   contents: write
