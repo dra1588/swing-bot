@@ -1,3 +1,4 @@
 id,date,hypothesis,variant,window,result,ran_by
 T001,2026-11-25,H1 daily single-stock trend,base,2010-2019 dev,FAIL gates 2 and 5 (also leaked 2020+ halves; disclosed),claude
 T002,2026-11-25,H2 monthly tactical asset allocation,base,2007-2016 dev,FAIL gates 3-6 (drawdown claim held),claude
+T003,2026-11-29,H3 insider cluster purchases (SEC Form 4),base dev run (h3-dev run 46254150763),2007-2016 dev,"UNINFORMATIVE: Yahoo prices for only 30.6% of eligible signals (need 75%); gates not interpretable",claude

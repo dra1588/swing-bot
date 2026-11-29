@@ -90,3 +90,15 @@ missing data than section 3 assumed when it set a 2-point haircut.
 Rule: a run is **informative** only if at least **75%** of eligible signals (those whose 60-day exit falls inside the window) have usable price data.
 Below that the report prints "UNINFORMATIVE", `ALL_GATES_PASS` is forced to false, and the gates must not be read as evidence for or against H3.
 In that case the only valid test is forward paper trading with data captured at signal time (section 6). The haircut in gate 3 is unchanged.
+
+---
+## v1.4 development result (29 Nov 2026): UNINFORMATIVE; H3 moves to forward-only testing
+Source: GitHub Actions run 46254150763 (`h3-dev`, commit f1da05c), window 2007-01-01..2016-12-31. The v1.3 coverage precondition was declared before this result.
+- **Coverage:** price data for **30.6%** of eligible signals (required 75%). 7,938 signals; 5,409 had no usable Yahoo price data; 146 incomplete; 847 failed the
+  liquidity filter; 561 the price filter. Of 4,629 symbols requested, 1,448 loaded and 3,181 returned no data (mostly acquired or delisted companies).
+- **Result of the 344 trades that could be simulated, for the record only (survivors, NOT evidence):** strategy Sharpe 0.326 vs IWM 0.446, max drawdown -54.2% vs -58.6%,
+  mean 60-day excess +0.34% per trade before the haircut, all six gates FAIL. The run is UNINFORMATIVE, so these numbers must not be cited for or against H3.
+- **Decision:** the free-data backtest cannot test this hypothesis. The holdout will NOT be run (it would hit the same data gap and consume the single use for nothing).
+  H3 can be judged only by forward paper trading with prices and filings captured at signal time (section 6), which needs its own preregistration.
+- **Infrastructure note, no rule changed:** 210 signal symbols were rejected as not queryable because the SEC field held formatting such as `"WM"`, `( EPG )`, `(AIG)`.
+  Cleaning those would add at most about 5% of symbols and cannot lift coverage to 75%, so it was not pursued for this result.
