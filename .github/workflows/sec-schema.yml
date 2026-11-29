@@ -1,6 +1,7 @@
 name: sec-schema
 # Prints the real structure of one SEC Insider Transactions quarterly file. Read-only; no trading logic.
-# Set the repository variable SEC_USER_AGENT to a project name plus a contact address you are happy to expose.
+# User-Agent for the SEC: the repository variable SEC_USER_AGENT wins if set; otherwise the fallback below (project name +
+# the owner's chosen contact address, given by the owner on 2026-11-29) is used.
 on:
   workflow_dispatch:
     inputs:
@@ -29,5 +30,5 @@ jobs:
           echo "variable SEC_USER_AGENT length=${#V}; secret SEC_USER_AGENT length=${#S}"
       - name: Inspect schema
         env:
-          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT || secrets.SEC_USER_AGENT }}
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT || secrets.SEC_USER_AGENT || 'SwingBotResearch dra1588@gmail.com' }}
         run: python -m swing_bot.sec_inspect "${{ inputs.quarter }}"
