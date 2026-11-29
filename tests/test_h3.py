@@ -349,3 +349,13 @@ def test_time_budget_stops_the_run_and_leaves_the_rest_pending(tmp_path):
     frames, failures, pending = h3_data.fetch_prices([f"S{i}" for i in "ABCDEF"], "2010-01-01", "2010-06-01", cache_dir=tmp_path,
                                                      chunk=2, batch_fn=ok, sleep=lambda s: None, budget_s=150, clock=lambda: next(ticks))
     assert 0 < len(frames) < 6 and len(pending) == 6 - len(frames)
+
+
+def test_data_coverage_precondition_marks_a_survivor_only_run_uninformative():
+    tx, owners, frames = synth_world()
+    full = h3.evaluate(tx, owners, frames, h3.DEV)
+    assert full["coverage"]["informative"] is True and full["coverage"]["share_of_signals_with_price_data"] == pytest.approx(1.0)
+    partial = {s: f for s, f in frames.items() if s in ("IWM", "AAA")}                 # 3 of 4 signal symbols have no data
+    thin = h3.evaluate(tx, owners, partial, h3.DEV)
+    assert thin["coverage"]["share_of_signals_with_price_data"] < 0.75 and thin["coverage"]["informative"] is False
+    assert thin["ALL_GATES_PASS"] is False                                               # an uninformative run can never pass

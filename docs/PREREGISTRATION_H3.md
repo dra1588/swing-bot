@@ -81,3 +81,12 @@ Source: `sec-schema` docs-mode run 46251917111 (commit 07bc49b): SEC coverage li
 - **Cluster value** stays shares x price from NONDERIV_TRANS, which has no total-value column (confirmed; only DERIV_TRANS does). Missing price or shares: row excluded.
 - **Incomplete trades:** any trade whose day-61 exit open would fall after the last price date (2026-11-20 for the holdout) is dropped, not marked to market.
 - **Unchanged and still disclosed:** Yahoo-based price history is survivorship-biased (delisted stocks missing) and no 10b5-1 flag exists in older files.
+
+---
+## v1.3 data-coverage precondition (29 Nov 2026; added BEFORE any H3 outcome had been computed, after seeing price-loader logs)
+What triggered it: the second `h3-dev` run (46253733240) tried its first price batch and 14 of 25 symbols returned no Yahoo data ("possibly delisted"),
+e.g. acquired or delisted companies. No gate, trade or return had been computed; the run crashed on a code bug right after. That is far more
+missing data than section 3 assumed when it set a 2-point haircut.
+Rule: a run is **informative** only if at least **75%** of eligible signals (those whose 60-day exit falls inside the window) have usable price data.
+Below that the report prints "UNINFORMATIVE", `ALL_GATES_PASS` is forced to false, and the gates must not be read as evidence for or against H3.
+In that case the only valid test is forward paper trading with data captured at signal time (section 6). The haircut in gate 3 is unchanged.

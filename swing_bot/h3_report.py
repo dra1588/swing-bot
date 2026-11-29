@@ -35,6 +35,9 @@ def table(res, load) -> str:
              f"{'gate':28} {'result':6} value"]
     for k, v in res["gates"].items():
         lines.append(f"{k:28} {'PASS' if v['pass'] else 'FAIL':6} {v['value']}")
+    cov = res["coverage"]
+    lines.append(f"data coverage: {cov['share_of_signals_with_price_data']:.1%} of eligible signals have price data (need {cov['required']:.0%}) -> "
+                 + ("informative" if cov["informative"] else "UNINFORMATIVE: do not read the gates; free price data is missing too many signals"))
     lines.append(f"{'ALL GATES':28} {'PASS' if res['ALL_GATES_PASS'] else 'FAIL'}")
     return "\n".join(lines)
 

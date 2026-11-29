@@ -34,6 +34,7 @@ class P3:
     start_capital: float = 1000.0
     haircut: float = 0.02          # per-trade survivorship haircut, chosen in advance (arbitrary, stated)
     boot_gate: float = 0.90        # charter: 1 - 0.30 / k with k = 3 hypotheses
+    min_coverage: float = 0.75     # v1.3: share of eligible signals that must have price data, else the run is uninformative
 
 
 @dataclass
@@ -230,8 +231,12 @@ def evaluate(tx, owners, frames, window, oos=False, p=P3()) -> dict:
         "g5_robustness": {"value": {k: v["pass"] for k, v in detail.items()}, "pass": all(v["pass"] for v in detail.values())},
         "g6_concentration": {"value": conc, "pass": bool(conc["top_trade_share"] <= 0.10 and conc["top_year_share"] <= 0.40)},
     }
+    elig = max(1, res.counters["signals"] - res.counters["incomplete"])
+    coverage = 1.0 - res.counters["no_price_data"] / elig
+    informative = bool(coverage >= p.min_coverage)
     return {"window": window, "signals": int(len(sg)), "counters": dict(res.counters),
+            "coverage": {"share_of_signals_with_price_data": coverage, "required": p.min_coverage, "informative": informative},
             "strategy": {"sharpe": h2.sharpe_monthly(rs), "max_dd": h2.max_drawdown(res.equity), "final": float(res.equity.iloc[-1])},
             "iwm": {"sharpe": h2.sharpe_monthly(rb), "max_dd": h2.max_drawdown(iwm_eq), "final": float(iwm_eq.iloc[-1])},
             "mean_excess_per_trade": float(np.mean([t["excess"] for t in res.trades])) if res.trades else float("nan"),
-            "gates": g, "gate5_detail": detail, "ALL_GATES_PASS": all(v["pass"] for v in g.values())}
+            "gates": g, "gate5_detail": detail, "ALL_GATES_PASS": bool(informative and all(v["pass"] for v in g.values()))}

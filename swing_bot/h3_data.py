@@ -106,11 +106,12 @@ def _yahoo_batch(batch, start, end):
     """One Yahoo request for a batch. Returns (frames_by_symbol or None, errors_by_symbol)."""
     import yfinance as yf
     try:
-        yf.shared._ERRORS.clear()
+        from yfinance import shared as yf_shared      # not exposed as yf.shared in current versions
+        yf_shared._ERRORS.clear()
     except Exception:
-        pass
+        yf_shared = None
     raw = yf.download(batch, start=start, end=end, auto_adjust=True, progress=False, group_by="ticker", threads=False)
-    errors = dict(getattr(yf.shared, "_ERRORS", {}) or {})
+    errors = dict(getattr(yf_shared, "_ERRORS", {}) or {})
     out = {}
     for s in batch:
         try:
