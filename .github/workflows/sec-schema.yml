@@ -20,6 +20,13 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install -r requirements.txt
       - run: python -m pytest tests/test_sec_inspect.py -q
+      - name: Diagnose (prints lengths only, never values)
+        env:
+          V: ${{ vars.SEC_USER_AGENT }}
+          S: ${{ secrets.SEC_USER_AGENT }}
+        run: |
+          echo "repository=${{ github.repository }} ref=${{ github.ref_name }}"
+          echo "variable SEC_USER_AGENT length=${#V}; secret SEC_USER_AGENT length=${#S}"
       - name: Inspect schema
         env:
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT || secrets.SEC_USER_AGENT }}
