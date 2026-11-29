@@ -24,18 +24,23 @@ def find_zip_url(html: str, quarter: str, base: str = PAGE):
     return None
 
 
-def fetch(quarter: str, session=None) -> bytes:
-    return fetch_with_page(quarter, session)[0]
-
-
-def fetch_with_page(quarter: str, session=None):
-    """Two requests at most: the official page (to read the real link), then the zip. Returns (zip bytes, page html)."""
+def user_agent() -> str:
     ua = (os.environ.get("SEC_USER_AGENT") or "").strip()
     if not ua:
         # An unset GitHub variable arrives as "". Never call the SEC without a declared User-Agent: it answers 403
         # and repeated bad requests can get the IP limited.
         raise SystemExit("SEC_USER_AGENT is empty. Set it (project name + contact) as an Actions variable or secret; "
                          "no request was made to the SEC.")
+    return ua
+
+
+def fetch(quarter: str, session=None) -> bytes:
+    return fetch_with_page(quarter, session)[0]
+
+
+def fetch_with_page(quarter: str, session=None):
+    """Two requests at most: the official page (to read the real link), then the zip. Returns (zip bytes, page html)."""
+    ua = user_agent()
     s = session or requests.Session()
     s.headers.update({"User-Agent": ua, "Accept-Encoding": "gzip, deflate"})
     page = s.get(PAGE, timeout=60)

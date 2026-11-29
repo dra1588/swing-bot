@@ -1,0 +1,25 @@
+name: h3-dev
+# H3 development window: SEC filings and Yahoo prices only up to 2016-12-31 (the code refuses anything later).
+# Safe to run repeatedly. SEC requests: one page plus one zip per quarter (about 41), spaced 1 second apart.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/cache@v4
+        with:
+          path: data_h3
+          key: h3-sec-dev-${{ hashFiles('swing_bot/h3_data.py') }}
+      - run: pip install -r requirements.txt
+      - run: python -m pytest tests -q
+      - name: H3 development report
+        env:
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT || secrets.SEC_USER_AGENT || 'SwingBotResearch dra1588@gmail.com' }}
+        run: python -u -m swing_bot.h3_report --dev

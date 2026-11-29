@@ -16,7 +16,7 @@ class DataError(RuntimeError):
     pass
 
 
-def validate_bars(df: pd.DataFrame, symbol: str) -> pd.DataFrame:
+def validate_bars(df: pd.DataFrame, symbol: str, max_gap: int = MAX_GAP_BUSINESS_DAYS, keep_volume: bool = False) -> pd.DataFrame:
     """Return a clean copy or raise DataError. Never fills, interpolates or drops bad rows silently."""
     if df is None or df.empty:
         raise DataError(f"{symbol}: no data")
@@ -38,9 +38,17 @@ def validate_bars(df: pd.DataFrame, symbol: str) -> pd.DataFrame:
         raise DataError(f"{symbol}: inconsistent OHLC")
     gaps = np.busday_count(out.index.values[:-1].astype("datetime64[D]"),
                            out.index.values[1:].astype("datetime64[D]"))
-    if len(gaps) and gaps.max() > MAX_GAP_BUSINESS_DAYS:
+    if len(gaps) and gaps.max() > max_gap:
         at = out.index[1:][gaps.argmax()]
         raise DataError(f"{symbol}: gap of {int(gaps.max())} business days ending {at.date()}")
+    if keep_volume:
+        if "volume" not in df.columns:
+            raise DataError(f"{symbol}: missing volume")
+        vol = df["volume"].astype(float)
+        vol.index = out.index
+        if vol.isna().any() or (vol < 0).any():
+            raise DataError(f"{symbol}: bad volume")
+        out["volume"] = vol
     return out
 
 

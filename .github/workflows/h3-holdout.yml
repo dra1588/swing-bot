@@ -1,0 +1,32 @@
+name: h3-holdout
+# SINGLE-USE. Runs the preregistered H3 holdout (2017-01-01..2026-11-20) once and commits results/h3_holdout_result.json.
+# A second run is refused by the code. Start only after the development review is approved by the owner.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "RUN H3 HOLDOUT ONCE" to confirm'
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: h3-holdout
+  cancel-in-progress: false
+jobs:
+  holdout:
+    if: ${{ inputs.confirm == 'RUN H3 HOLDOUT ONCE' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: python -m pytest tests -q
+      - name: H3 holdout (single use)
+        env:
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT || secrets.SEC_USER_AGENT || 'SwingBotResearch dra1588@gmail.com' }}
+        run: python -u -m swing_bot.h3_report --holdout --i-approve-single-holdout-run
+      - run: |
+          git config user.name "swing-bot"; git config user.email "swing-bot@users.noreply.github.com"
+          git add results/h3_holdout_result.json && git commit -m "H3 holdout result (single run)" && git push

@@ -27,3 +27,9 @@ pip install -r requirements.txt
 python -m pytest tests -q
 python -m swing_bot.report --dev
 ```
+
+
+## H3 (insider cluster purchases) - build status 2026-11-29
+Preregistration `docs/PREREGISTRATION_H3.md` (v1.0-v1.2). Code: `swing_bot/h3_data.py` (SEC extracts + Yahoo prices),
+`swing_bot/h3.py` (signals, engine, gates), `swing_bot/h3_report.py`. Workflows: `h3-dev` (repeatable, data up to 2016 only) and
+`h3-holdout` (single use, typed confirmation). The holdout has NOT been run. Charter: `docs/RESEARCH_AGENT_CHARTER.md`; trial log: `registry/trials.csv`.
