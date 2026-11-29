@@ -82,3 +82,9 @@ def test_doc_text_strips_markup_and_keeps_metadata():
     assert "Title" in d["insider_transactions_readme.htm"] and "TRANS_CODE & more" in d["insider_transactions_readme.htm"]
     assert "<" not in d["insider_transactions_readme.htm"] and "p{}" not in d["insider_transactions_readme.htm"]
     assert d["insider_transactions_metadata.json"] == '{"a": 1}' and "SUBMISSION.tsv" not in d
+
+
+def test_collapse_wrap_joins_cells_and_wraps():
+    text = "Field\nName\n\nTRANS_CODE\n" + "x " * 200
+    out = sec_inspect.collapse_wrap(text, width=80)
+    assert out.startswith("Field Name TRANS_CODE") and max(len(l) for l in out.splitlines()) <= 80

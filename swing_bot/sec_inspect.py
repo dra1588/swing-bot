@@ -71,6 +71,12 @@ def coverage(quarters: list) -> dict:
     return {"count": len(quarters), "first": quarters[0], "last": quarters[-1], "missing": missing}
 
 
+def collapse_wrap(text: str, width: int = 220) -> str:
+    """Join the readme's one-token-per-line table cells into wrapped lines so a long document stays short in a log."""
+    import textwrap
+    return "\n".join(textwrap.wrap(" ".join(text.split()), width=width))
+
+
 def doc_text(blob: bytes, max_chars: int = 14000) -> dict:
     """Plain text of the readme and the raw metadata JSON bundled in a quarterly zip."""
     import html as htmllib
@@ -111,8 +117,11 @@ def main(argv=None):
     if mode == "docs":
         cov = coverage(list_quarters(page_html))
         print("COVERAGE:", cov)
-        for name, text in doc_text(blob).items():
-            print(f"\n=== {name} ===\n{text}")
+        for name, text in doc_text(blob, max_chars=200000).items():
+            if name.lower().endswith(".json"):
+                print(f"\n=== {name} (first 1500 chars) ===\n{text[:1500]}")
+            else:
+                print(f"\n=== {name} (collapsed, {len(text):,} chars) ===\n{collapse_wrap(text)}")
         return cov
     info = describe(blob)
     for name, d in info.items():
