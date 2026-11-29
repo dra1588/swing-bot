@@ -58,13 +58,16 @@ def main(argv=None):
     tx, owners = h3_data.download_quarters(h3_data.quarter_range("2006q4", last_q), cache_dir=a.cache)
     p = h3.P3()
     wide = h3.find_signals(tx, owners, h3.P3(cluster_min=2), window[0], window[1])      # superset: covers every variant
-    wanted = sorted(set(wide["symbol"]) | {"IWM", "SPY"})
+    queryable, junk = h3_data.clean_for_yahoo(set(wide["symbol"]))
+    wanted = sorted(set(queryable) | {"IWM", "SPY"})
     end_excl = (pd.Timestamp(window[1]) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-    frames, failures = h3_data.fetch_prices(wanted, "2006-01-01", end_excl)
+    frames, failures, pending = h3_data.fetch_prices(wanted, "2006-01-01", end_excl, cache_dir=a.cache)
+    print(f"symbols: {len(wide['symbol'].unique())} in signals, {len(junk)} rejected as not queryable (e.g. {junk[:8]})")
+    if pending:
+        sys.exit(f"INCOMPLETE: {len(pending)} of {len(wanted)} symbols are still to fetch (Yahoo rate limit or time budget). "
+                 f"Progress is cached; rerun this workflow to continue. No results are reported on partial data.")
     if "IWM" not in frames:
         sys.exit(f"cannot continue: IWM benchmark prices failed ({failures.get('IWM')})")
-    if len(failures) > 0.8 * len(wanted):
-        sys.exit(f"cannot continue: {len(failures)} of {len(wanted)} symbols failed; first errors: {list(failures.items())[:5]}")
     load = {"symbols_wanted": len(wanted), "symbols_loaded": len(frames), "symbols_failed": len(failures)}
     res = h3.evaluate(tx, owners, frames, window, oos=a.holdout, p=p)
     out = table(res, load)

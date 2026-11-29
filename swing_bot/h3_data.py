@@ -87,24 +87,91 @@ def download_quarters(quarters, cache_dir="data_h3", session=None, sleep=1.0):
             pd.concat(owns, ignore_index=True).drop_duplicates())
 
 
-def fetch_prices(symbols, start, end, chunk=40, pause=1.0):
-    """Yahoo daily bars with volume, split/dividend adjusted. Symbols that fail validation are returned in `failures`."""
+import json
+import re
+
+_VALID_SYMBOL = re.compile(r"^[A-Z]{1,5}(-[A-Z]{1,2})?$")
+_OTC_SUFFIX = ("-OB", "-PK")
+
+
+def clean_for_yahoo(symbols):
+    """Split into (queryable, rejected). Junk like UNKNOWN, N/A, 'VIA, VIAB' and OTC -OB/-PK suffixes are never sent to Yahoo."""
+    ok, bad = [], []
+    for s in sorted(set(symbols)):
+        (ok if _VALID_SYMBOL.match(s) and not s.endswith(_OTC_SUFFIX) and s not in {"UNKNOWN", "NONE", "NA"} else bad).append(s)
+    return ok, bad
+
+
+def _yahoo_batch(batch, start, end):
+    """One Yahoo request for a batch. Returns (frames_by_symbol or None, errors_by_symbol)."""
     import yfinance as yf
-    frames, failures = {}, {}
-    symbols = sorted(set(symbols))
-    for i in range(0, len(symbols), chunk):
-        batch = symbols[i:i + chunk]
+    try:
+        yf.shared._ERRORS.clear()
+    except Exception:
+        pass
+    raw = yf.download(batch, start=start, end=end, auto_adjust=True, progress=False, group_by="ticker", threads=False)
+    errors = dict(getattr(yf.shared, "_ERRORS", {}) or {})
+    out = {}
+    for s in batch:
         try:
-            raw = yf.download(batch, start=start, end=end, auto_adjust=True, progress=False, group_by="ticker", threads=True)
-        except Exception as exc:                                  # a whole batch failing is recorded, not hidden
-            failures.update({s: f"batch error: {str(exc)[:60]}" for s in batch})
-            continue
+            df = raw[s].dropna(how="all")
+            df.columns = [str(c).lower() for c in df.columns]
+            out[s] = df
+        except Exception:
+            out[s] = None
+    return out, errors
+
+
+def _is_transient(msg: str) -> bool:
+    m = str(msg).lower()
+    return "ratelimit" in m or "too many requests" in m or "rate limit" in m or "429" in m
+
+
+def fetch_prices(symbols, start, end, cache_dir="data_h3", chunk=25, pause=2.5, budget_s=5400, backoff=(30, 90, 240),
+                 batch_fn=None, sleep=time.sleep, clock=time.monotonic):
+    """Resumable Yahoo daily bars with volume (split/dividend adjusted).
+
+    Per-symbol results are cached on disk. 'No data' and validation failures are recorded as permanent; rate limits are transient:
+    back off, retry the batch, and if still limited stop and report what is pending. Returns (frames, failures, pending)."""
+    batch_fn = batch_fn or _yahoo_batch
+    prices = Path(cache_dir) / "prices"; prices.mkdir(parents=True, exist_ok=True)
+    failed_path = prices / "_failed.json"
+    failures = json.loads(failed_path.read_text()) if failed_path.exists() else {}
+    symbols = sorted(set(symbols))
+    frames = {}
+    for sym in symbols:
+        f = prices / f"{sym}.csv.gz"
+        if f.exists():
+            frames[sym] = pd.read_csv(f, index_col=0, parse_dates=True)
+    todo = [s for s in symbols if s not in frames and s not in failures]
+    t0, blocked = clock(), False
+    for i in range(0, len(todo), chunk):
+        if clock() - t0 > budget_s:
+            break
+        batch = todo[i:i + chunk]
+        for attempt in range(len(backoff) + 1):
+            got, errors = batch_fn(batch, start, end)
+            limited = [s for s in batch if _is_transient(errors.get(s, ""))]
+            if not limited:
+                break
+            if attempt == len(backoff):
+                blocked = True
+                break
+            sleep(backoff[attempt])
+        if blocked:
+            break
         for s in batch:
+            df = got.get(s)
+            if df is None or df.empty:
+                failures[s] = str(errors.get(s, "no data"))[:80]
+                continue
             try:
-                df = raw[s].dropna(how="all")
-                df.columns = [str(c).lower() for c in df.columns]
                 frames[s] = validate_bars(df, s, max_gap=10, keep_volume=True)
+                frames[s].to_csv(prices / f"{s}.csv.gz")
             except Exception as exc:
                 failures[s] = str(exc)[:80]
-        time.sleep(pause)
-    return frames, failures
+        failed_path.write_text(json.dumps(failures))
+        print(f"prices: {len(frames)} cached/loaded, {len(failures)} permanent failures, {max(0, len(todo) - i - chunk)} not yet tried", flush=True)
+        sleep(pause)
+    pending = [s for s in symbols if s not in frames and s not in failures]
+    return frames, failures, pending

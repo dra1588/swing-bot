@@ -285,3 +285,67 @@ def test_holdout_is_single_use_and_needs_approval(tmp_path, monkeypatch):
     (tmp_path / "results" / "h3_holdout_result.json").write_text("{}")
     with pytest.raises(h3_report.HoldoutAlreadyRun):
         h3_report.main(["--holdout", "--i-approve-single-holdout-run"])
+
+
+# ---- resumable price loader ---------------------------------------------------------------------------
+def test_clean_for_yahoo_rejects_junk_and_otc_symbols():
+    ok, bad = h3_data.clean_for_yahoo(["AAPL", "BRK-B", "UNKNOWN", "N/A", "VIA, VIAB", "TBNC-OB", "VLCY-PK", "[RODM]", "Z AND ZG", "TRY/TRYB", "T"])
+    assert ok == ["AAPL", "BRK-B", "T"] and "UNKNOWN" in bad and "TBNC-OB" in bad and "N/A" in bad
+
+
+def _bars(n=60):
+    idx = pd.bdate_range("2010-01-04", periods=n)
+    return frame(10.0, 10.0, cal=idx)
+
+
+def test_fetch_prices_caches_records_permanent_failures_and_resumes(tmp_path):
+    calls = []
+
+    def fake(batch, start, end):
+        calls.append(list(batch))
+        return {s: (None if s == "GONE" else _bars()) for s in batch}, {"GONE": "possibly delisted; no data found"}
+
+    sleeps = []
+    frames, failures, pending = h3_data.fetch_prices(["AAA", "BBB", "GONE"], "2010-01-01", "2010-06-01", cache_dir=tmp_path,
+                                                     chunk=2, batch_fn=fake, sleep=sleeps.append)
+    assert set(frames) == {"AAA", "BBB"} and "GONE" in failures and pending == [] and len(calls) == 2
+    calls.clear()
+    frames2, failures2, pending2 = h3_data.fetch_prices(["AAA", "BBB", "GONE"], "2010-01-01", "2010-06-01", cache_dir=tmp_path,
+                                                        chunk=2, batch_fn=fake, sleep=sleeps.append)
+    assert calls == [] and set(frames2) == {"AAA", "BBB"} and "GONE" in failures2     # nothing refetched, nothing retried
+
+
+def test_rate_limit_backs_off_then_stops_and_reports_pending_without_recording_failures(tmp_path):
+    def limited(batch, start, end):
+        return {s: None for s in batch}, {s: "YFRateLimitError('Too Many Requests. Rate limited.')" for s in batch}
+
+    sleeps = []
+    frames, failures, pending = h3_data.fetch_prices(["AAA", "BBB", "CCC"], "2010-01-01", "2010-06-01", cache_dir=tmp_path, chunk=2,
+                                                     batch_fn=limited, sleep=sleeps.append, backoff=(5, 10))
+    assert frames == {} and failures == {} and pending == ["AAA", "BBB", "CCC"]       # rate limits are NOT permanent failures
+    assert sleeps == [5, 10]                                                           # backed off, retried, then stopped hammering
+
+
+def test_rate_limit_then_recovery_continues(tmp_path):
+    state = {"n": 0}
+
+    def flaky(batch, start, end):
+        state["n"] += 1
+        if state["n"] == 1:
+            return {s: None for s in batch}, {s: "Too Many Requests" for s in batch}
+        return {s: _bars() for s in batch}, {}
+
+    frames, failures, pending = h3_data.fetch_prices(["AAA", "BBB"], "2010-01-01", "2010-06-01", cache_dir=tmp_path, chunk=2,
+                                                     batch_fn=flaky, sleep=lambda s: None, backoff=(1, 2))
+    assert set(frames) == {"AAA", "BBB"} and pending == []
+
+
+def test_time_budget_stops_the_run_and_leaves_the_rest_pending(tmp_path):
+    ticks = iter(range(0, 10_000, 100))
+
+    def ok(batch, start, end):
+        return {s: _bars() for s in batch}, {}
+
+    frames, failures, pending = h3_data.fetch_prices([f"S{i}" for i in "ABCDEF"], "2010-01-01", "2010-06-01", cache_dir=tmp_path,
+                                                     chunk=2, batch_fn=ok, sleep=lambda s: None, budget_s=150, clock=lambda: next(ticks))
+    assert 0 < len(frames) < 6 and len(pending) == 6 - len(frames)
