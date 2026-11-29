@@ -65,3 +65,19 @@ Changes to section 2 (these tighten or clarify; none loosens a rule):
 - **Known gap, disclosed:** older files carry no 10b5-1 (pre-planned trade) indicator, so pre-planned purchases cannot be excluded before the field was introduced.
 - **Still to verify before any run:** the earliest quarter the SEC offers (the development window needs 2006q4 onward for the 30-day look-back) and the definitions in the
   readme and metadata files bundled in each zip. If 2007 coverage is missing, the development window is shortened by an appended note, not silently.
+
+---
+## v1.2 data-definition clarifications (29 Nov 2026; written before any H3 data analysis or result)
+Source: `sec-schema` docs-mode run 46251917111 (commit 07bc49b): SEC coverage list, bundled readme (sections 1-6) and metadata.
+- **Coverage confirmed:** 83 quarterly files, 2006q1 to 2026q3, no missing quarters. The development window (2007-2016, with a 2006q4 look-back) is fully covered.
+- **Timing:** a quarterly file contains filings up to 5:30pm ET on that quarter's last business day (SEC readme). Signals use FILING_DATE, never the file's quarter, so
+  there is no look-ahead.
+- **Code P is broader than "open market".** The SEC defines P as "Open market or private purchase of non-derivative or derivative security". The data cannot separate the two,
+  so private purchases are included. Disclosed as a known weakness of the signal; the claim in section 1 is read as "insider purchases (code P)".
+- **Document types:** only original Form 4 (DOCUMENT_TYPE = "4") is used. 4/A, 3 and 5 are ignored. The readme says the data is as-filed, with amendments and redundancies,
+  and counting amendments would double-count buys.
+- **Who counts as an insider:** only reporting owners whose RPTOWNER_RELATIONSHIP includes OFFICER or DIRECTOR. Owners who are only TENPERCENTOWNER or OTHER do not count toward the
+  3-insider cluster, since a 10% owner can be a fund rather than a company insider. (Values are comma-joined, e.g. "Director,TenPercentOwner".)
+- **Cluster value** stays shares x price from NONDERIV_TRANS, which has no total-value column (confirmed; only DERIV_TRANS does). Missing price or shares: row excluded.
+- **Incomplete trades:** any trade whose day-61 exit open would fall after the last price date (2026-11-20 for the holdout) is dropped, not marked to market.
+- **Unchanged and still disclosed:** Yahoo-based price history is survivorship-biased (delisted stocks missing) and no 10b5-1 flag exists in older files.
