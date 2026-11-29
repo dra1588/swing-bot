@@ -50,3 +50,18 @@ sits where trading costs are highest, so a clean failure is plausible.
 ## 7. Build order
 1. Inspect-schema workflow on the real SEC files. 2. Window-enforcement and no-look-ahead tests. 3. Engine and gates.
 4. Development run, your review. 5. One holdout run. 6. Forward paper book.
+
+---
+## v1.1 schema findings and clarifications (29 Nov 2026; written before any H3 data analysis or result)
+Source: `sec-schema` run 46251453680 (commit 0ba3db2) reading `2015q1_form345.zip` from the SEC data-sets page. Table rows for 2015q1: SUBMISSION 73,143;
+REPORTINGOWNER 77,142; NONDERIV_TRANS 108,960. Fields confirmed: SUBMISSION(ACCESSION_NUMBER, FILING_DATE, DOCUMENT_TYPE, ISSUERCIK, ISSUERNAME,
+ISSUERTRADINGSYMBOL), REPORTINGOWNER(ACCESSION_NUMBER, RPTOWNERCIK, RPTOWNER_RELATIONSHIP, RPTOWNER_TITLE),
+NONDERIV_TRANS(ACCESSION_NUMBER, TRANS_DATE, TRANS_CODE, TRANS_SHARES, TRANS_PRICEPERSHARE, TRANS_ACQUIRED_DISP_CD, EQUITY_SWAP_INVOLVED). Dates are `DD-MON-YYYY`.
+Changes to section 2 (these tighten or clarify; none loosens a rule):
+- **Signal timing.** FILING_DATE has no time of day, so every filing is treated as filed after the close: signal date = FILING_DATE, entry at the open of the next trading day.
+- **Cluster value** = sum of TRANS_SHARES x TRANS_PRICEPERSHARE over the qualifying code-P rows. Rows with a missing price or share count are excluded, not imputed.
+- **Distinct insiders** are counted by RPTOWNERCIK within one issuer (ISSUERCIK) over the trailing 30 calendar days. Joint filings count each owner once.
+- **Open-market purchase** = TRANS_CODE 'P' with TRANS_ACQUIRED_DISP_CD 'A' and EQUITY_SWAP_INVOLVED not 1.
+- **Known gap, disclosed:** older files carry no 10b5-1 (pre-planned trade) indicator, so pre-planned purchases cannot be excluded before the field was introduced.
+- **Still to verify before any run:** the earliest quarter the SEC offers (the development window needs 2006q4 onward for the 30-day look-back) and the definitions in the
+  readme and metadata files bundled in each zip. If 2007 coverage is missing, the development window is shortened by an appended note, not silently.
