@@ -25,7 +25,11 @@ def find_zip_url(html: str, quarter: str, base: str = PAGE):
 
 
 def fetch(quarter: str, session=None) -> bytes:
-    """Two requests at most: the official page (to read the real link), then the zip."""
+    return fetch_with_page(quarter, session)[0]
+
+
+def fetch_with_page(quarter: str, session=None):
+    """Two requests at most: the official page (to read the real link), then the zip. Returns (zip bytes, page html)."""
     ua = (os.environ.get("SEC_USER_AGENT") or "").strip()
     if not ua:
         # An unset GitHub variable arrives as "". Never call the SEC without a declared User-Agent: it answers 403
@@ -46,8 +50,43 @@ def fetch(quarter: str, session=None) -> bytes:
     r = s.get(url, timeout=180)
     if r.status_code == 200 and r.content[:2] == b"PK":
         print(f"downloaded {url} ({len(r.content):,} bytes)")
-        return r.content
+        return r.content, page.text
     raise RuntimeError(f"download failed: {url} -> HTTP {r.status_code}")
+
+
+def list_quarters(html: str) -> list:
+    import re
+    return sorted({m.group(1).lower() for m in re.finditer(r"(\d{4}q[1-4])_form345\.zip", html, flags=re.I)})
+
+
+def coverage(quarters: list) -> dict:
+    """First/last quarter, count, and any missing quarters between them."""
+    if not quarters:
+        return {"count": 0, "first": None, "last": None, "missing": []}
+    def idx(q):
+        return int(q[:4]) * 4 + int(q[5]) - 1
+    have = {idx(q) for q in quarters}
+    lo, hi = min(have), max(have)
+    missing = [f"{i // 4}q{i % 4 + 1}" for i in range(lo, hi + 1) if i not in have]
+    return {"count": len(quarters), "first": quarters[0], "last": quarters[-1], "missing": missing}
+
+
+def doc_text(blob: bytes, max_chars: int = 14000) -> dict:
+    """Plain text of the readme and the raw metadata JSON bundled in a quarterly zip."""
+    import html as htmllib
+    import re
+    out = {}
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        for name in z.namelist():
+            low = name.lower()
+            if low.endswith(("readme.htm", "readme.html")):
+                raw = z.read(name).decode("utf-8", "replace")
+                raw = re.sub(r"(?is)<(script|style).*?>.*?</\1>", " ", raw)
+                text = htmllib.unescape(re.sub(r"(?s)<[^>]+>", " ", raw))
+                out[name] = re.sub(r"[ \t\r\f\v]+", " ", re.sub(r"\n\s*\n+", "\n", text)).strip()[:max_chars]
+            elif low.endswith("metadata.json"):
+                out[name] = z.read(name).decode("utf-8", "replace")[:max_chars]
+    return out
 
 
 def describe(blob: bytes, sample_rows=3) -> dict:
@@ -65,8 +104,17 @@ def describe(blob: bytes, sample_rows=3) -> dict:
 
 
 def main(argv=None):
-    quarter = (argv or sys.argv[1:] or ["2015q1"])[0]
-    info = describe(fetch(quarter))
+    args = argv if argv is not None else sys.argv[1:]
+    quarter = args[0] if args else "2015q1"
+    mode = args[1] if len(args) > 1 else "schema"
+    blob, page_html = fetch_with_page(quarter)
+    if mode == "docs":
+        cov = coverage(list_quarters(page_html))
+        print("COVERAGE:", cov)
+        for name, text in doc_text(blob).items():
+            print(f"\n=== {name} ===\n{text}")
+        return cov
+    info = describe(blob)
     for name, d in info.items():
         print(f"\n=== {name}: {d['rows']} rows")
         print("columns:", d["columns"])

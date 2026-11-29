@@ -9,6 +9,10 @@ on:
         description: "Quarter, e.g. 2015q1"
         required: false
         default: "2015q1"
+      mode:
+        description: "schema (tables and columns) or docs (quarter coverage + bundled readme/metadata)"
+        required: false
+        default: "schema"
 permissions:
   contents: read
 jobs:
@@ -31,4 +35,4 @@ jobs:
       - name: Inspect schema
         env:
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT || secrets.SEC_USER_AGENT || 'SwingBotResearch dra1588@gmail.com' }}
-        run: python -m swing_bot.sec_inspect "${{ inputs.quarter }}"
+        run: python -m swing_bot.sec_inspect "${{ inputs.quarter }}" "${{ inputs.mode }}"

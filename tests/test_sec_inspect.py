@@ -61,3 +61,24 @@ def test_blank_user_agent_stops_before_any_request(monkeypatch):
     with pytest.raises(SystemExit):
         sec_inspect.fetch("2015q1", session=S())
     assert calls == []
+
+
+def test_coverage_lists_quarters_and_finds_gaps():
+    html = "".join(f'<a href="/x/{q}_form345.zip">{q}</a>' for q in ("2006q1", "2006q2", "2006q4", "2007q1"))
+    qs = sec_inspect.list_quarters(html)
+    assert qs == ["2006q1", "2006q2", "2006q4", "2007q1"]
+    cov = sec_inspect.coverage(qs)
+    assert cov == {"count": 4, "first": "2006q1", "last": "2007q1", "missing": ["2006q3"]}
+    assert sec_inspect.coverage([]) == {"count": 0, "first": None, "last": None, "missing": []}
+
+
+def test_doc_text_strips_markup_and_keeps_metadata():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("insider_transactions_readme.htm", "<html><style>p{}</style><body><h1>Title</h1><p>TRANS_CODE &amp; more</p></body></html>")
+        z.writestr("insider_transactions_metadata.json", '{"a": 1}')
+        z.writestr("SUBMISSION.tsv", "X\n1\n")
+    d = sec_inspect.doc_text(buf.getvalue())
+    assert "Title" in d["insider_transactions_readme.htm"] and "TRANS_CODE & more" in d["insider_transactions_readme.htm"]
+    assert "<" not in d["insider_transactions_readme.htm"] and "p{}" not in d["insider_transactions_readme.htm"]
+    assert d["insider_transactions_metadata.json"] == '{"a": 1}' and "SUBMISSION.tsv" not in d
