@@ -1,35 +1,58 @@
-> **H1 (daily single-stock trend following) was dropped on 2026-11-25:** it failed development gates 2 and 5
-> (see `docs/PREREGISTRATION.md` v1.3). Its workflows (`swing-daily`, `swing-oos`) must not be enabled.
-> **H2 (monthly tactical asset allocation)** is drafted in `docs/PREREGISTRATION_H2.md`, approved 2026-11-25, then **DROPPED the same day on the development window** (gates 3-6 failed; see `docs/PREREGISTRATION_H2.md` v1.1). Code: `swing_bot/h2.py`, `swing_bot/h2_report.py`; workflows `h2-dev` (repeatable) and `h2-holdout` (single use, typed confirmation). Holdout was NOT run and must not be.
-
 # swing-bot
 
-Paper-only daily-bar swing strategy with preregistered pass/fail rules. See `docs/PREREGISTRATION.md`.
+A small research framework for testing trading ideas honestly, with **paper money only**. Nothing here places live orders.
+Every idea is preregistered (rules, windows and pass/fail gates written down before any data is run), tested on a development
+window, and only then, if it survives, on a single-use holdout. Results so far are negative, which is a normal outcome.
 
-- `swing_bot/strategy.py` pure signal and sizing functions (no I/O, no look-ahead)
-- `swing_bot/backtest.py` next-open fills, explicit costs, preregistered caps
-- `swing_bot/metrics.py` Sharpe, drawdown, bootstrap interval, gate checks
-- `swing_bot/fills_ledger.py` append-only ledger, copied unchanged from runner-bot (keep copies identical)
+## What has been tried
 
-Status (25 Nov 2026): engine, data loader, gate checks (1-6), single-use OOS runner, paper execution loop
-with guards, and workflows are written and unit-tested offline (20 tests). **No real market data has been run yet**
-(the build container cannot reach data hosts); that happens in GitHub Actions.
+| Idea | Claim | Outcome (2026-11-29) |
+|---|---|---|
+| **H1** daily trend-following on 30 large US stocks | Beats SPY per unit of risk | **Dropped.** Failed development gates 2 and 5 (Sharpe 0.705 vs 0.922; every +-20% parameter variant failed). |
+| **H2** monthly tactical allocation across 5 ETFs | Cuts worst drawdown to 0.75x of a 60/40 without a worse Sharpe | **Dropped.** Drawdown claim held (-15.7% vs -35.7%); Sharpe claim failed (0.427 vs 0.668). |
+| **H3** copy insider cluster purchases (SEC Form 4) | Beats the small-cap index IWM after costs and a survivorship haircut | **Uninformative.** Free price data covered only 30.6% of signals (75% required), so the gates cannot be read. Holdout not run. Only a forward paper test can judge it, and none has been built. |
 
-Workflows: `tests` (every push), `swing-dev` (2010-2019 report, repeatable), `swing-daily` (paper job, weekdays),
-`swing-oos` (single use, needs the typed confirmation).
+Details, including one disclosed mistake (H1's dev report briefly evaluated out-of-sample dates; fixed and tested), are in the
+`docs/` files below. The trial log is `registry/trials.csv`.
 
-Secrets to set (Settings > Secrets and variables > Actions): `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` (PAPER keys only).
-Optional variable `SWING_KILL=1` halts all orders; a file named `KILL` in the repo root does the same.
-Do not enable `swing-daily` until `swing-dev` has been reviewed and the OOS result is in.
+## Read this before trusting anything
+
+- Free price data (Yahoo) has no history for most delisted or acquired companies, so any backtest involving small or failed companies is biased or untestable.
+- Results are paper and simulated, with a stated cost model. They are not advice, and not a forecast of profit.
+- Whether automated trading of your own money needs a licence, and how profits are taxed, have not been checked here. Get proper advice before any live money.
+
+## Documents
+
+- `docs/PREREGISTRATION.md` (H1), `docs/PREREGISTRATION_H2.md`, `docs/PREREGISTRATION_H3.md`: rules, windows, gates, dated notes. Changes are appended as new dated versions, never edited in place.
+- `docs/RESEARCH_AGENT_CHARTER.md`: how an automated research assistant may propose ideas without being allowed to place orders, run holdouts or tune rules. It also prices multiple testing: each extra idea raises the bar.
+
+## Layout
+
+- `swing_bot/` strategy, engines, metrics, data loaders and report scripts for H1, H2 and H3; `fills_ledger.py` is an append-only paper ledger (copied unchanged from the `runner-bot` repo).
+- `tests/` 71 offline tests, including no-look-ahead checks and tests that development runs cannot see holdout dates.
+- `registry/trials.csv` every idea and variant tried; `proposals/` is for hypothesis cards.
+
+## Workflows (GitHub Actions, all manual except `tests`)
+
+| Workflow | What it does | Safe to repeat? |
+|---|---|---|
+| `tests` | Runs the test suite on every push | yes |
+| `swing-dev`, `h2-dev`, `h3-dev` | Development-window reports (H1 2010-2019; H2 2007-2016; H3 2007-2016, can only see data up to 2016) | yes |
+| `sec-schema` | Reads the SEC insider-data page and prints its structure and documentation | yes (polite, few requests) |
+| `swing-daily` | H1 paper job. **Do not enable or run: H1 was dropped.** Needs Alpaca paper keys that are not set. | no |
+| `swing-oos`, `h2-holdout`, `h3-holdout` | **Single use.** Each needs the typed confirmation, writes one result file, and a second run is refused by the code. None has been run, and none should be: all three ideas are dropped or uninformative. | **never** |
+
+## Secrets and variables (names only; this repo holds no values)
+
+- `SEC_USER_AGENT` (Actions variable or secret): the declared identity sent to the SEC. The workflows have a fallback; the SEC requires a declared User-Agent.
+- `ALPACA_API_KEY`, `ALPACA_SECRET_KEY`: **paper** keys only, used only by `swing-daily`; not set.
+- `SWING_KILL` (optional variable): `1` halts order generation. A file named `KILL` in the repo root does the same.
+
+## Run locally
 
 ```bash
 pip install -r requirements.txt
 python -m pytest tests -q
-python -m swing_bot.report --dev
 ```
 
-
-## H3 (insider cluster purchases) - build status 2026-11-29
-Preregistration `docs/PREREGISTRATION_H3.md` (v1.0-v1.2). Code: `swing_bot/h3_data.py` (SEC extracts + Yahoo prices),
-`swing_bot/h3.py` (signals, engine, gates), `swing_bot/h3_report.py`. Workflows: `h3-dev` (repeatable, data up to 2016 only) and
-`h3-holdout` (single use, typed confirmation). The holdout has NOT been run and will not be: the dev run was UNINFORMATIVE (30.6% price coverage, see PREREGISTRATION_H3 v1.4). H3 moves to forward-only testing. Charter: `docs/RESEARCH_AGENT_CHARTER.md`; trial log: `registry/trials.csv`.
+The build environment used for development cannot reach market-data hosts, so real-data reports run in GitHub Actions, where the logs are the record.
