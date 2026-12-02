@@ -39,13 +39,13 @@ Details, including one disclosed mistake (H1's dev report briefly evaluated out-
 | `tests` | Runs the test suite on every push | yes |
 | `swing-dev`, `h2-dev`, `h3-dev` | Development-window reports (H1 2010-2019; H2 2007-2016; H3 2007-2016, can only see data up to 2016) | yes |
 | `sec-schema` | Reads the SEC insider-data page and prints its structure and documentation | yes (polite, few requests) |
-| `swing-daily` | H1 paper job. **Do not enable or run: H1 was dropped.** Needs Alpaca paper keys that are not set. | no |
+| `swing-daily-retired` | Manual retirement notice; always fails, receives no secrets, and cannot place orders. The Python paper entrypoint also refuses H1 before credentials or network access. | yes (expected failure) |
 | `swing-oos`, `h2-holdout`, `h3-holdout` | **Single use.** Each needs the typed confirmation, writes one result file, and a second run is refused by the code. None has been run, and none should be: all three ideas are dropped or uninformative. | **never** |
 
 ## Secrets and variables (names only; this repo holds no values)
 
 - `SEC_USER_AGENT` (Actions variable or secret): the declared identity sent to the SEC. The workflows have a fallback; the SEC requires a declared User-Agent.
-- `ALPACA_API_KEY`, `ALPACA_SECRET_KEY`: **paper** keys only, used only by `swing-daily`; not set.
+- Legacy `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` names are retained in engine history only. The retired workflow receives neither; do not configure them to revive H1.
 - `SWING_KILL` (optional variable): `1` halts order generation. A file named `KILL` in the repo root does the same.
 
 ## Run locally
