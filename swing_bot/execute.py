@@ -41,9 +41,10 @@ class AlpacaPaper:
         return {p["symbol"]: float(p["qty"]) for p in self._req("GET", "/v2/positions")}
 
     def submit_order(self, symbol, qty, side, client_order_id):
-        o = self._req("POST", "/v2/orders", json={"symbol": symbol, "qty": str(qty), "side": side.lower(),
-                      "type": "market", "time_in_force": "day", "client_order_id": client_order_id})
-        return {"id": o["id"], "status": o["status"]}
+        # Retirement is enforced at the broker boundary as well as the CLI.
+        # Keep historical planning and reconciliation testable without allowing
+        # direct imports to revive a failed hypothesis.
+        raise Halt("SWING_H1_RETIRED: broker paper submission is disabled")
 
     def get_order(self, order_id):
         o = self._req("GET", f"/v2/orders/{order_id}")
